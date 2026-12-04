@@ -30,7 +30,7 @@ def test_upgrade_downgrade_upgrade_on_empty_database(
     command.upgrade(config, "head")  # upgrade path from the baseline
     engine = sa.create_engine(url)
     with engine.connect() as conn:
-        assert conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar() == "0005"
+        assert conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar() == "0010"
         tables = conn.execute(
             sa.text(
                 "SELECT count(*) FROM information_schema.tables WHERE table_schema NOT IN "
@@ -39,7 +39,7 @@ def test_upgrade_downgrade_upgrade_on_empty_database(
         ).scalar()
         # 64 baseline + idempotency_keys + outbox_messages + document_sequences
         # + lead_duplicate_matches + quotation_revisions + approval_requests + approval_policy
-        assert tables == 71
+        assert tables == 84
     engine.dispose()
 
 
@@ -73,8 +73,8 @@ def test_stock_ledger_is_append_only(engine: sa.Engine) -> None:
             "VALUES ('TEST-WH', 'Test warehouse', 'warehouse');"
             "INSERT INTO products.products (sku, product_name, base_uom) "
             "VALUES ('TEST-SKU', 'Test product', 'kg');"
-            "INSERT INTO inventory.stock_movements (facility_id, product_id, movement_type, quantity) "
-            "SELECT f.id, p.id, 'receipt', 10 FROM inventory.facilities f, products.products p;"
+            "INSERT INTO inventory.stock_movements (facility_id, product_id, movement_type, quantity, direction) "
+            "SELECT f.id, p.id, 'receipt', 10, 'in' FROM inventory.facilities f, products.products p;"
         )
     for statement in (
         "UPDATE inventory.stock_movements SET quantity = 999",

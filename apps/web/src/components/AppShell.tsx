@@ -16,7 +16,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const isPublic = PUBLIC_PATHS.has(pathname);
+  // Customer confirmation links (/confirm/...) never need, or show, a staff session.
+  const isPublic = PUBLIC_PATHS.has(pathname) || pathname.startsWith("/confirm/");
 
   useEffect(() => {
     if (state.status === "signed-out" && !isPublic) router.replace("/login");

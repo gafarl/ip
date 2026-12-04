@@ -1,6 +1,7 @@
 """DEVELOPMENT-ONLY seed data.
 
-Creates fictional employees, products and a price list for local development with
+Creates fictional employees, products, a price list, facilities, batches and opening
+stock for local development with
 GBO_AUTH_MODE=dev. These are NOT real GBO staff, products or prices. The script refuses to run unless GBO_ENV is
 'development' or 'test'.
 
@@ -23,6 +24,15 @@ DEV_EMPLOYEES = (
     ("DEV-SALESMGR2", "Dev Sales Manager 2 (fictional)", "sales_manager", "company"),
     # A sales executive sees only the leads and accounts assigned to them.
     ("DEV-SALES", "Dev Sales Executive (fictional)", "sales_executive", "assigned_records"),
+    # Operations (phase 4a): receive and move stock, plan dispatches, release batches and
+    # approve adjustments (nobody approves their own adjustment).
+    ("DEV-WAREHOUSE", "Dev Warehouse Operator (fictional)", "warehouse_operator", "company"),
+    ("DEV-DISPATCH", "Dev Dispatch Coordinator (fictional)", "dispatch_logistics", "company"),
+    ("DEV-PRODMGR", "Dev Production Manager (fictional)", "production_manager", "company"),
+    # Manufacturing (phase 6a): approves BOMs and records QC tests; releases are by DEV-ADMIN.
+    ("DEV-TECH", "Dev Technical Reviewer (fictional)", "technical_reviewer", "company"),
+    # Agronomy (phase 6b): writes recommendations; DEV-TECH reviews them (never the author).
+    ("DEV-AGRO", "Dev Agronomist (fictional)", "agronomist", "company"),
 )
 
 # Fictional catalogue so quotations can be tried locally. Not GBO products or prices;
@@ -48,6 +58,27 @@ DEV_PRODUCTS = (
     ),
 )
 DEV_PRICE_LIST = "Dev general price list (fictional)"
+
+# Fictional facilities, batches and opening stock (phase 4a). Not GBO sites or stock.
+DEV_FACILITIES = (
+    ("DEV-WH1", "Dev Test Warehouse One (fictional)", "warehouse"),
+    ("DEV-WH2", "Dev Test Depot Two (fictional)", "warehouse"),
+    ("DEV-PLANT", "Dev Test Plant (fictional)", "manufacturing"),
+)
+DEV_BATCHES = (
+    # (product sku, batch number, quality status, made days ago, expires in days or None)
+    ("DEV-BIONPK", "DEV-B-001", "released", 60, 300),
+    ("DEV-BIONPK", "DEV-B-002", "pending", 5, 360),  # awaiting release: on hand, not available
+    ("DEV-SOILMIX", "DEV-S-001", "released", 30, None),
+)
+DEV_OPENING_STOCK = (
+    # (facility code, variant sku, batch number, quantity in the variant's sales unit)
+    ("DEV-WH1", "DEV-BIONPK-1L", "DEV-B-001", "120"),
+    ("DEV-WH1", "DEV-BIONPK-1L", "DEV-B-002", "60"),
+    ("DEV-WH1", "DEV-BIONPK-5L", "DEV-B-001", "40"),
+    ("DEV-WH1", "DEV-SOILMIX-25", "DEV-S-001", "80"),
+    ("DEV-WH2", "DEV-BIONPK-1L", "DEV-B-001", "30"),
+)
 
 
 def seed_catalogue(conn: sa.Connection) -> None:
@@ -102,6 +133,45 @@ def seed_catalogue(conn: sa.Connection) -> None:
         print(f"seeded product {sku}")
 
 
+def seed_inventory(conn: sa.Connection) -> None:
+    for code, name, kind in DEV_FACILITIES:
+        conn.execute(
+            sa.text(
+                "INSERT INTO inventory.facilities (facility_code, facility_name, facility_type) "
+                "VALUES (:c, :n, :t) ON CONFLICT (facility_code) DO NOTHING"
+            ),
+            {"c": code, "n": name, "t": kind},
+        )
+    for sku, number, status, made_ago, expires_in in DEV_BATCHES:
+        conn.execute(
+            sa.text(
+                "INSERT INTO inventory.batches (product_id, batch_number, quality_status, "
+                "manufactured_on, expiry_date, quality_decided_at) "
+                "SELECT p.id, :b, :s, CURRENT_DATE - CAST(:made AS integer), CURRENT_DATE + CAST(:exp AS integer), "
+                "CASE WHEN CAST(:s AS text) = 'pending' THEN NULL ELSE now() END "
+                "FROM products.products p WHERE p.sku = :sku "
+                "ON CONFLICT (product_id, batch_number) DO NOTHING"
+            ),
+            {"sku": sku, "b": number, "s": status, "made": made_ago, "exp": expires_in},
+        )
+    for facility, v_sku, number, quantity in DEV_OPENING_STOCK:
+        # Opening stock is posted once per facility, variant and batch; re-running adds nothing.
+        conn.execute(
+            sa.text(
+                "INSERT INTO inventory.stock_movements (facility_id, product_id, product_variant_id, "
+                "batch_id, movement_type, direction, quantity, unit, reference_type, notes) "
+                "SELECT f.id, v.product_id, v.id, b.id, 'receipt', 'in', :q, v.sales_unit, 'receipt', "
+                "'Opening stock (dev seed, fictional)' "
+                "FROM inventory.facilities f, products.product_variants v, inventory.batches b "
+                "WHERE f.facility_code = :f AND v.sku = :v AND b.product_id = v.product_id "
+                "AND b.batch_number = :b AND NOT EXISTS (SELECT 1 FROM inventory.stock_movements m "
+                "WHERE m.facility_id = f.id AND m.product_variant_id = v.id AND m.batch_id = b.id)"
+            ),
+            {"f": facility, "v": v_sku, "b": number, "q": quantity},
+        )
+    print("seeded facilities, batches and opening stock")
+
+
 def main() -> int:
     env = os.environ.get("GBO_ENV", "production")
     if env not in ("development", "test"):
@@ -133,6 +203,7 @@ def main() -> int:
             )
             print(f"seeded {code} ({role}, {scope})")
         seed_catalogue(conn)
+        seed_inventory(conn)
     engine.dispose()
     return 0
 

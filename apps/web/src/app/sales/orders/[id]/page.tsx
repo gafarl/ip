@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
+import { OrderDispatches } from "@/components/OrderDispatches";
 import { ApprovalBox, DocumentEditor, LinesTable, ReasonButton, StatusBadge } from "@/components/Sales";
 import { ErrorNotice, Loading, NoAccess } from "@/components/States";
 import { ApiError, api } from "@/lib/api";
@@ -118,6 +119,7 @@ function OrderView({ order: o, onChange, refresh }: { order: SalesOrder; onChang
               />
             )}
           </section>
+          {["confirmed", "partially_fulfilled", "fulfilled", "on_hold"].includes(o.status) ? <OrderDispatches orderId={o.id} refreshKey={historyKey} /> : null}
           <History orderId={o.id} refreshKey={historyKey} />
         </div>
         <div className="stack">
@@ -138,7 +140,7 @@ function OrderView({ order: o, onChange, refresh }: { order: SalesOrder; onChang
                     </button>
                   </>
                 ) : null}
-                {o.status === "confirmed" ? <ReasonButton label="Put on hold" prompt="Why is the order on hold?" onConfirm={(reason) => act("hold", { reason })} /> : null}
+                {["confirmed", "partially_fulfilled"].includes(o.status) ? <ReasonButton label="Put on hold" prompt="Why is the order on hold?" onConfirm={(reason) => act("hold", { reason })} /> : null}
                 {o.status === "on_hold" ? (
                   <button className="btn btn-primary" disabled={busy} onClick={() => void act("release")}>
                     Release hold

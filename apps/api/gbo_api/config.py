@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from enum import StrEnum
 from pathlib import Path
+from typing import Literal
 
-from pydantic import model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -35,10 +36,81 @@ def _csv(value: str) -> tuple[str, ...]:
     return tuple(item.strip() for item in value.split(",") if item.strip())
 
 
-class Settings(BaseSettings):
+# Development/test only: lets links and upload URLs work locally without a configured key.
+# Refused in staging and production (a real GBO_SIGNING_KEY is required there).
+_DEV_SIGNING_KEY = "gbo-ip-development-signing-key-not-for-production"
+
+
+class DeliverySettings(BaseSettings):
+    """Settings shared by the API and the worker for links, files and WhatsApp (phase 4b).
+
+    The worker reads only these, so it needs no identity-provider configuration.
+    """
+
     model_config = SettingsConfigDict(env_prefix="GBO_", env_file=".env", extra="ignore")
 
     env: Environment = Environment.production
+    # HMAC key for confirmation-link tokens and signed upload URLs (>= 32 characters).
+    signing_key: SecretStr | None = None
+    # Address of the web app; customer links point at {public_web_url}/confirm/{token}.
+    public_web_url: str = "http://localhost:3000"
+    confirmation_link_hours: int = 72
+    # WhatsApp provider: "log" is a development fake that sends nothing; "none" disables
+    # sending. A real BSP adapter is added once D11 (the provider) is decided.
+    whatsapp_provider: Literal["log", "none"] | None = None
+    # File storage: "local" keeps files on this machine (development/test only).
+    file_storage_backend: Literal["local", "none"] | None = None
+    file_storage_dir: Path = REPO_ROOT / ".data" / "files"
+    max_upload_bytes: int = 10 * 1024 * 1024
+    upload_url_minutes: int = 15
+    # Public confirmation endpoints: requests per client address per 10 minutes.
+    public_rate_limit: int = 30
+
+    @property
+    def is_protected_env(self) -> bool:
+        return self.env in (Environment.staging, Environment.production)
+
+    @property
+    def signing_secret(self) -> bytes:
+        if self.signing_key is not None:
+            return self.signing_key.get_secret_value().encode()
+        return _DEV_SIGNING_KEY.encode()
+
+    @property
+    def whatsapp(self) -> str:
+        return self.whatsapp_provider or ("none" if self.is_protected_env else "log")
+
+    @property
+    def file_storage(self) -> str:
+        return self.file_storage_backend or ("none" if self.is_protected_env else "local")
+
+    @model_validator(mode="after")
+    def _validate_delivery(self) -> DeliverySettings:
+        if self.signing_key is not None and len(self.signing_key.get_secret_value()) < 32:
+            raise InsecureConfigurationError("GBO_SIGNING_KEY must be at least 32 characters.")
+        if self.is_protected_env:
+            if self.signing_key is None:
+                raise InsecureConfigurationError(
+                    f"GBO_SIGNING_KEY is required when GBO_ENV={self.env.value}."
+                )
+            if self.whatsapp_provider == "log":
+                raise InsecureConfigurationError(
+                    "The log-only WhatsApp provider is for development and test only."
+                )
+            if self.file_storage_backend == "local":
+                raise InsecureConfigurationError(
+                    "Local file storage is for development and test only."
+                )
+            if not self.public_web_url.startswith("https://"):
+                raise InsecureConfigurationError("GBO_PUBLIC_WEB_URL must use https.")
+        if not 1 <= self.confirmation_link_hours <= 336:
+            raise ValueError("GBO_CONFIRMATION_LINK_HOURS must be between 1 and 336.")
+        return self
+
+
+class Settings(DeliverySettings):
+    model_config = SettingsConfigDict(env_prefix="GBO_", env_file=".env", extra="ignore")
+
     app_version: str = "0.1.0"
     database_url: str = "postgresql+psycopg://gbo:gbo@localhost:5432/gbo_ip"
     migrations_path: Path = REPO_ROOT / "database" / "migrations"
@@ -67,10 +139,6 @@ class Settings(BaseSettings):
     @property
     def mfa_amr_value_set(self) -> frozenset[str]:
         return frozenset(_csv(self.mfa_amr_values))
-
-    @property
-    def is_protected_env(self) -> bool:
-        return self.env in (Environment.staging, Environment.production)
 
     @model_validator(mode="after")
     def _validate_security(self) -> Settings:

@@ -112,8 +112,14 @@ def engine(database_url: str) -> Iterator[sa.Engine]:
 
 
 @pytest.fixture
-def settings(database_url: str) -> Settings:
-    return Settings(env="test", auth_mode="dev", database_url=database_url, log_json=False)
+def settings(database_url: str, tmp_path: Path) -> Settings:
+    return Settings(
+        env="test",
+        auth_mode="dev",
+        database_url=database_url,
+        log_json=False,
+        file_storage_dir=tmp_path / "files",
+    )
 
 
 @pytest.fixture

@@ -1,0 +1,3 @@
+[
+  {"guid": "fx-cn-0001", "voucher_type": "Credit Note", "voucher_number": "FX-CN/001", "voucher_date": "2026-11-22", "party_ledger_guid": "fx-ledger-0002", "party_ledger_name": "Fixture Krishi Kendra (Fictional)", "amount": "20.50", "against_bill_reference": "FX/26-27/002"}
+]

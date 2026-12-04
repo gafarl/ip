@@ -1,0 +1,5 @@
+[
+  {"guid": "fx-ledger-0001", "name": "Fixture Farm Supplies (Fictional)", "parent_group": "Sundry Debtors", "gstin": "24ZZZZZ0001Z1Z1"},
+  {"guid": "fx-ledger-0002", "name": "Fixture Krishi Kendra (Fictional)", "parent_group": "Sundry Debtors"},
+  {"guid": "fx-ledger-0003", "name": "Fixture Sales Account (Fictional)", "parent_group": "Sales Accounts"}
+]

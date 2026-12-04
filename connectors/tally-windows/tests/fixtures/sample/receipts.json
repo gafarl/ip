@@ -1,0 +1,3 @@
+[
+  {"guid": "fx-rct-0001", "voucher_type": "Receipt", "voucher_number": "FX-R/001", "voucher_date": "2026-11-20", "party_ledger_guid": "fx-ledger-0001", "party_ledger_name": "Fixture Farm Supplies (Fictional)", "amount": "1000.00", "allocations": [{"bill_reference": "FX/26-27/001", "amount": "1000.00"}]}
+]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import func, or_, select, update
@@ -59,9 +60,9 @@ _AUDITED = (
 )
 # Sections of the customer 360 that later phases fill in (build prompt section 8B).
 NOT_YET_AVAILABLE = [
-    "dispatches, shipments, delivery confirmations and POD (phase 4)",
+    # Dispatches, shipments and delivery claims (phase 4) are reached from each sales order.
     "Tally invoices, receipts and outstanding (phase 5)",
-    "claims and support cases, farmer and farm records (phase 6)",
+    "support cases, farmer and farm records (phase 6)",
 ]
 
 
@@ -132,6 +133,9 @@ def contact_out(c: Contact) -> ContactOut:
         is_primary=c.is_primary,
         is_active=c.is_active,
         preferred_language=c.preferred_language,
+        whatsapp_opt_in=c.whatsapp_opt_in_at is not None,
+        whatsapp_opt_in_at=c.whatsapp_opt_in_at,
+        whatsapp_opt_in_source=c.whatsapp_opt_in_source,
         version=c.row_version,
     )
 
@@ -441,6 +445,8 @@ def add_contact(
         is_primary=is_primary,
         is_active=True,
     )
+    if data.whatsapp_opt_in:
+        _set_opt_in(contact, principal, True, data.whatsapp_opt_in_source)
     session.add(contact)
     session.flush()
     audit.record(
@@ -473,6 +479,27 @@ def find_contact(session: Session, org_id: uuid.UUID, keys: MatchKeys) -> Contac
     ).first()
 
 
+def _set_opt_in(contact: Contact, principal: Principal, opted_in: bool, source: str | None) -> None:
+    """WhatsApp opt-in: who recorded it, when and how it was given. Needs a number."""
+    if not opted_in:
+        contact.whatsapp_opt_in_at = None
+        contact.whatsapp_opt_in_by = None
+        contact.whatsapp_opt_in_source = None
+        return
+    if not contact.whatsapp_phone:
+        raise ApiError(
+            422,
+            "VALIDATION_ERROR",
+            "Add a WhatsApp number before recording opt-in.",
+            details={"field": "whatsapp_opt_in"},
+        )
+    if contact.whatsapp_opt_in_at is None:
+        contact.whatsapp_opt_in_at = datetime.now(UTC)
+        contact.whatsapp_opt_in_by = principal.employee_id
+    if source is not None:
+        contact.whatsapp_opt_in_source = source
+
+
 def _contact_snapshot(c: Contact) -> dict[str, Any]:
     return {
         "organisation_id": c.organisation_id,
@@ -484,6 +511,8 @@ def _contact_snapshot(c: Contact) -> dict[str, Any]:
         "preferred_language": c.preferred_language,
         "is_primary": c.is_primary,
         "is_active": c.is_active,
+        "whatsapp_opt_in_at": c.whatsapp_opt_in_at,
+        "whatsapp_opt_in_source": c.whatsapp_opt_in_source,
     }
 
 
@@ -510,8 +539,13 @@ def update_contact(
         contact.phone = data.phone
         contact.phone_normalised = normalise.phone(data.phone)
     if "whatsapp" in fields:
+        changed = normalise.phone(data.whatsapp) != contact.whatsapp_normalised
         contact.whatsapp_phone = data.whatsapp
         contact.whatsapp_normalised = normalise.phone(data.whatsapp)
+        if changed:  # consent was given for the old number
+            _set_opt_in(contact, principal, False, None)
+    if "whatsapp_opt_in" in fields and data.whatsapp_opt_in is not None:
+        _set_opt_in(contact, principal, data.whatsapp_opt_in, data.whatsapp_opt_in_source)
     if "email" in fields:
         contact.email = str(data.email) if data.email else None
         contact.email_normalised = normalise.email(contact.email)

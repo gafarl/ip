@@ -3,7 +3,7 @@ name = "gbo-ip"
 version = "0.1.0"
 description = "GBO-IP monorepo root (uv workspace). Not a distributable package."
 requires-python = ">=3.12"
-dependencies = ["gbo-api", "gbo-worker"]
+dependencies = ["gbo-api", "gbo-worker", "gbo-tally-connector"]
 
 [dependency-groups]
 dev = [
@@ -21,14 +21,15 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["apps/api", "apps/worker"]
+members = ["apps/api", "apps/worker", "connectors/tally-windows"]
 
 [tool.uv.sources]
 gbo-api = { workspace = true }
 gbo-worker = { workspace = true }
+gbo-tally-connector = { workspace = true }
 
 [tool.pytest.ini_options]
-testpaths = ["apps/api/tests", "apps/worker/tests"]
+testpaths = ["apps/api/tests", "apps/worker/tests", "connectors/tally-windows/tests"]
 addopts = "-ra --strict-markers"
 filterwarnings = ["error::DeprecationWarning:gbo_api.*", "error::DeprecationWarning:gbo_worker.*"]
 
@@ -42,17 +43,18 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "RUF"]
 ignore = ["S101", "B008", "E501"]  # line length is enforced by `ruff format`
 
 [tool.ruff.lint.isort]
-known-first-party = ["gbo_api", "gbo_worker", "conftest"]
+known-first-party = ["gbo_api", "gbo_worker", "gbo_tally_connector", "conftest"]
 
 [tool.ruff.lint.per-file-ignores]
 "apps/*/tests/**" = ["S105", "S106", "S608"]
+"connectors/*/tests/**" = ["S105", "S106"]
 "database/migrations/**" = ["S608"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
-packages = ["gbo_api", "gbo_worker"]
-mypy_path = ["apps/api", "apps/worker"]
+packages = ["gbo_api", "gbo_worker", "gbo_tally_connector"]
+mypy_path = ["apps/api", "apps/worker", "connectors/tally-windows"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]

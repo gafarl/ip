@@ -1,0 +1,5 @@
+[
+  {"guid": "fx-inv-0001", "voucher_type": "Sales", "voucher_number": "FX/26-27/001", "voucher_date": "2026-11-02", "party_ledger_guid": "fx-ledger-0001", "party_ledger_name": "Fixture Farm Supplies (Fictional)", "amount": "1500.00", "due_date": "2026-12-02"},
+  {"guid": "fx-inv-0002", "voucher_type": "Sales", "voucher_number": "FX/26-27/002", "voucher_date": "2026-11-10", "party_ledger_guid": "fx-ledger-0002", "party_ledger_name": "Fixture Krishi Kendra (Fictional)", "amount": "820.50", "due_date": "2026-12-10"},
+  {"guid": "fx-inv-0003", "voucher_type": "Sales", "voucher_number": "FX/26-27/003", "voucher_date": "2026-11-12", "party_ledger_guid": "fx-ledger-0002", "party_ledger_name": "Fixture Krishi Kendra (Fictional)", "amount": "300.00", "is_cancelled": true}
+]

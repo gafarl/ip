@@ -44,8 +44,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Customer confirmation pages never look up a staff session (ADR 0008).
+    if (window.location.pathname.startsWith("/confirm/")) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setState({ status: "signed-out" });
+      return;
+    }
     // Initial session load on mount; refresh() sets state from the API response.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
   }, [refresh]);
 

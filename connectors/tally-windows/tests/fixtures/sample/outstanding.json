@@ -1,0 +1,4 @@
+[
+  {"as_of_date": "2026-12-01", "party_ledger_guid": "fx-ledger-0001", "party_ledger_name": "Fixture Farm Supplies (Fictional)", "bill_reference": "FX/26-27/001", "bill_date": "2026-11-02", "due_date": "2026-12-02", "original_amount": "1500.00", "pending_amount": "500.00"},
+  {"as_of_date": "2026-12-01", "party_ledger_guid": "fx-ledger-0002", "party_ledger_name": "Fixture Krishi Kendra (Fictional)", "bill_reference": "FX/26-27/002", "bill_date": "2026-11-10", "due_date": "2026-12-10", "original_amount": "820.50", "pending_amount": "800.00"}
+]

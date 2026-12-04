@@ -280,7 +280,8 @@ function Contacts({
   onChange: () => Promise<void>;
 }) {
   const [error, setError] = useState<ApiError | null>(null);
-  const empty = { name: "", designation: "", phone: "", whatsapp: "", email: "", preferred_language: "" };
+  const empty = { name: "", designation: "", phone: "", whatsapp: "", email: "", preferred_language: "", whatsapp_opt_in_source: "" };
+  const [optIn, setOptIn] = useState(false);
   const [form, setForm] = useState(empty);
   const [busy, setBusy] = useState(false);
   const set = (field: keyof typeof empty) => (e: { target: { value: string } }) => setForm({ ...form, [field]: e.target.value });
@@ -300,10 +301,12 @@ function Contacts({
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const body = Object.fromEntries(Object.entries(form).filter(([, v]) => v.trim() !== ""));
+    const body: Record<string, unknown> = Object.fromEntries(Object.entries(form).filter(([k, v]) => v.trim() !== "" && (optIn || k !== "whatsapp_opt_in_source")));
+    if (optIn) body.whatsapp_opt_in = true;
     try {
       await api(`/organisations/${organisationId}/contacts`, { method: "POST", body });
       setForm(empty);
+      setOptIn(false);
       await onChange();
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
@@ -328,12 +331,35 @@ function Contacts({
                 .filter(Boolean)
                 .join(" · ")}
             </div>
+            {c.whatsapp ? (
+              <div className="muted small">
+                {c.whatsapp_opt_in
+                  ? `WhatsApp opt-in recorded${c.whatsapp_opt_in_at ? ` ${formatDateTime(c.whatsapp_opt_in_at)}` : ""}${c.whatsapp_opt_in_source ? ` · ${c.whatsapp_opt_in_source}` : ""}`
+                  : "No WhatsApp opt-in: GBO will not message this number."}
+              </div>
+            ) : null}
           </div>
           {canManage ? (
             <div className="row" style={{ gap: 4 }}>
               {!c.is_primary ? (
                 <button className="btn-link small" onClick={() => void patch(c, { is_primary: true })}>
                   Make primary
+                </button>
+              ) : null}
+              {c.whatsapp && !c.whatsapp_opt_in ? (
+                <button
+                  className="btn-link small"
+                  onClick={() => {
+                    const source = window.prompt("How did this contact agree to WhatsApp messages? (for example: said yes on a call)");
+                    if (source && source.trim()) void patch(c, { whatsapp_opt_in: true, whatsapp_opt_in_source: source.trim() });
+                  }}
+                >
+                  Record WhatsApp opt-in
+                </button>
+              ) : null}
+              {c.whatsapp_opt_in ? (
+                <button className="btn-link small" onClick={() => void patch(c, { whatsapp_opt_in: false })}>
+                  Withdraw opt-in
                 </button>
               ) : null}
               <button className="btn-link small" onClick={() => void patch(c, { is_active: false })}>
@@ -382,6 +408,20 @@ function Contacts({
                 ))}
               </select>
             </label>
+            {form.whatsapp.trim() ? (
+              <>
+                <label className="choice" style={{ flex: "1 1 100%" }}>
+                  <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} /> This contact agreed to receive WhatsApp messages
+                  from GBO
+                </label>
+                {optIn ? (
+                  <label style={{ flex: "1 1 100%" }}>
+                    How they agreed
+                    <input maxLength={200} required value={form.whatsapp_opt_in_source} onChange={set("whatsapp_opt_in_source")} placeholder="For example: said yes on a call" />
+                  </label>
+                ) : null}
+              </>
+            ) : null}
             <button className="btn btn-secondary" type="submit" disabled={busy || !form.name.trim()}>
               {busy ? "Adding…" : "Add contact"}
             </button>

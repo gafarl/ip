@@ -104,6 +104,9 @@ export type Contact = {
   is_primary: boolean;
   is_active: boolean;
   preferred_language?: string;
+  whatsapp_opt_in?: boolean;
+  whatsapp_opt_in_at?: string;
+  whatsapp_opt_in_source?: string;
   version: number;
 };
 

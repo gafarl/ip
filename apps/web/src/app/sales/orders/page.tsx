@@ -13,8 +13,9 @@ import { useSession } from "@/lib/session";
 type Load = { status: "loading" } | { status: "error"; error: ApiError } | { status: "ok"; data: Paged<SalesOrder> };
 
 const FILTERS: { label: string; statuses: OrderStatus[] }[] = [
-  { label: "Open", statuses: ["draft", "pending_approval", "confirmed", "on_hold"] },
-  { label: "Confirmed", statuses: ["confirmed"] },
+  { label: "Open", statuses: ["draft", "pending_approval", "confirmed", "partially_fulfilled", "on_hold"] },
+  { label: "Confirmed", statuses: ["confirmed", "partially_fulfilled"] },
+  { label: "Fulfilled", statuses: ["fulfilled"] },
   { label: "On hold", statuses: ["on_hold"] },
   { label: "Cancelled", statuses: ["cancelled"] },
   { label: "All", statuses: [] },
@@ -55,7 +56,7 @@ export default function OrdersPage() {
       <div className="page-header">
         <div>
           <h1>Sales orders</h1>
-          <p className="muted">Orders from accepted quotations or entered directly. Dispatch and invoicing come in later phases.</p>
+          <p className="muted">Orders from accepted quotations or entered directly. Dispatches are planned from Dispatch &amp; Logistics; invoicing stays in Tally.</p>
         </div>
         {can("sales.orders.manage") ? (
           <Link className="btn btn-primary" href="/sales/orders/new">

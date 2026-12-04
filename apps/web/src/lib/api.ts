@@ -109,6 +109,13 @@ export async function parseError(response: Response): Promise<ApiError> {
   }
 }
 
+/** The sign-in header for requests made outside `api()` (file upload and download). */
+export function authHeaders(): Record<string, string> {
+  if (authMode() !== "dev") return {};
+  const code = getDevEmployeeCode();
+  return code ? { [DEV_HEADER]: code } : {};
+}
+
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<ApiResponse<T>> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";

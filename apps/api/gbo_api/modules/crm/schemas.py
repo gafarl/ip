@@ -186,6 +186,9 @@ class ContactCreate(_Strict):
     email: EmailStr | None = None
     is_primary: bool = False
     preferred_language: Language | None = None
+    # The contact agreed to receive WhatsApp messages from GBO (required before any is sent).
+    whatsapp_opt_in: bool = False
+    whatsapp_opt_in_source: str | None = Field(default=None, max_length=200)
 
 
 class ContactPatch(_Strict):
@@ -197,6 +200,8 @@ class ContactPatch(_Strict):
     is_primary: bool | None = None
     is_active: bool | None = None
     preferred_language: Language | None = None
+    whatsapp_opt_in: bool | None = None
+    whatsapp_opt_in_source: str | None = Field(default=None, max_length=200)
 
     @model_validator(mode="after")
     def _validate(self) -> ContactPatch:
@@ -218,6 +223,9 @@ class ContactOut(BaseModel):
     is_primary: bool
     is_active: bool
     preferred_language: str | None
+    whatsapp_opt_in: bool = False
+    whatsapp_opt_in_at: datetime | None = None
+    whatsapp_opt_in_source: str | None = None
     version: int
 
 

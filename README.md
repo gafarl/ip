@@ -10,6 +10,7 @@ TallyPrime remains the accounting book of record. Its local interface must never
 |---|---|
 | `apps/api` | FastAPI service (`gbo_api`) |
 | `apps/worker` | Celery worker and scheduler (`gbo_worker`): outbox relay, idempotency-key purge |
+| `connectors/tally-windows` | TallyPrime connector (`gbo_tally_connector`) for the office PC next to Tally: outbound calls only |
 | `apps/web` | Next.js web app |
 | `database/migrations` | Alembic migrations. `0001` applies GBO's supplied SQL unchanged (checksum-verified) |
 | `database/seed/dev_seed.py` | Fictional development users. Refuses to run outside development/test |
@@ -39,8 +40,13 @@ Seeded development users (fictional, development only):
 | `DEV-SALESMGR` | Sales Manager | company: assigns leads, reviews duplicates, approves discounts |
 | `DEV-SALESMGR2` | Sales Manager | company: a second approver, because nobody can approve their own request |
 | `DEV-SALES` | Sales Executive | assigned records only: sees the leads and accounts they own |
+| `DEV-WAREHOUSE` | Warehouse Operator | company: receives and moves stock, registers batches, requests adjustments, plans dispatches |
+| `DEV-DISPATCH` | Dispatch / Logistics | company: plans and progresses dispatches |
+| `DEV-PRODMGR` | Production Manager | company: releases or quarantines batches and approves adjustments (not their own) |
 
 The seed also adds a fictional catalogue: `DEV-BIONPK` (1 litre and 5 litre variants, priced on "Dev general price list (fictional)") and `DEV-SOILMIX` (25 kg bag, deliberately unpriced so you can see the no-list-price approval). No GST rates are seeded; enter only rates GBO finance confirms. The seed creates no customers: add one under CRM & Customers before quoting.
+
+For inventory it adds two fictional facilities (`DEV-WH1`, `DEV-WH2`), batches `DEV-B-001` and `DEV-S-001` (released) and `DEV-B-002` (awaiting quality release, so it is on hand but not available), and opening stock. To try a dispatch, confirm an order for the 1 litre or 25 kg bag, then open Dispatch & Logistics → Ready to dispatch.
 
 ## Quick start without Docker
 
@@ -70,6 +76,22 @@ And in `apps/web`, with `NEXT_PUBLIC_GBO_AUTH_MODE=dev` in `apps/web/.env.develo
 npm install && npm run dev
 ```
 
+Messages to customers (phase 4b) are queued in the outbox. To send them once through the log-only WhatsApp provider, which sends nothing and logs a masked number:
+
+```bash
+set -a && . ./.env.local && set +a && uv run python -m gbo_worker
+```
+
+When you ask a customer to confirm a delivery in development, the shipment page shows the customer's link so you can open it without a phone. Uploaded files are kept in `.data/files` (git-ignored).
+
+Manufacturing (phase 6a): approve a BOM (a second person), plan and release a production order, issue materials, complete it, record QC tests, then release the output batch (someone other than who completed it). See `docs/decisions/0010-manufacturing-qc-provisional-rules.md`.
+
+Agronomy (phase 6b): register a farm, open a case, add a recommendation (it is always pending), then sign in as a different person with the reviewer role to approve or reject it, and record the follow-up outcome. Use made-up data only. See `docs/decisions/0011-agronomy-review-provisional-rules.md`.
+
+Command Centre (phase 7): sign in as `DEV-ADMIN` or `DEV-AUDITOR` (all five sections) or `DEV-SALESMGR` (sales, stock, dispatch only), open Command Centre, change the dates or facility, use the "Download CSV" and "Open" buttons on a section (eight reports in all), then download from Reports and find the entry in the audit log. Definitions are draft. See `docs/decisions/0012-command-centre-provisional-rules.md`.
+
+TallyPrime (phase 5): register a connector and a company under **Finance & Tally → Tally sync**, then run the connector against the made-up fixtures and relay the outbox to import. See `docs/runbooks/tally-connector.md`. Reading GBO's real Tally is not built yet (D13).
+
 Stop the embedded database with `uv run python scripts/dev_db.py --stop`.
 
 ## Checks
@@ -96,6 +118,7 @@ All settings are environment variables prefixed `GBO_` (see `.env.example` and `
 - `GBO_AUTH_MODE=dev` (header sign-in) is refused when `GBO_ENV` is `staging` or `production`.
 - `GBO_AUTH_MODE=oidc` needs `GBO_OIDC_ISSUER` and `GBO_OIDC_AUDIENCE`. MFA is required for the roles in `GBO_MFA_REQUIRED_ROLES`.
 - API docs are served at `/api/v1/docs` outside production.
+- Delivery links and files (phase 4b, ADR 0008): `GBO_SIGNING_KEY` (at least 32 characters) signs confirmation links and upload URLs, and is required in staging and production. `GBO_PUBLIC_WEB_URL` is where customer links point (https in staging and production). `GBO_WHATSAPP_PROVIDER` and `GBO_FILE_STORAGE_BACKEND` default to `log` and `local` in development and test, and to `none` in staging and production, which refuse `log` and `local`: no real WhatsApp provider or object storage has been chosen yet.
 
 ## Rules for contributors
 

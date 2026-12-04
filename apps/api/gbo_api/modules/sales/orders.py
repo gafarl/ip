@@ -143,6 +143,26 @@ def _require_status(o: SalesOrder, allowed: tuple[str, ...], action: str) -> Non
         )
 
 
+def _require_no_dispatches(session: Session, o: SalesOrder, action: str) -> None:
+    """Stock is reserved or issued against the order's lines once a dispatch exists (ADR 0007)."""
+    from gbo_api.modules.logistics.models import Dispatch
+
+    numbers = list(
+        session.scalars(
+            select(Dispatch.dispatch_number).where(
+                Dispatch.sales_order_id == o.id, Dispatch.status != "cancelled"
+            )
+        )
+    )
+    if numbers:
+        raise conflict(
+            f"This order cannot be {action}: it has dispatches ({', '.join(numbers)}). "
+            "Cancel any dispatch that has not left first.",
+            "ORDER_HAS_DISPATCHES",
+            details={"dispatches": numbers},
+        )
+
+
 def _history(
     session: Session, principal: Principal, o: SalesOrder, old: str | None, reason: str | None
 ) -> None:
@@ -364,7 +384,7 @@ def hold_order(
 ) -> SalesOrder:
     o = get_order(session, principal, order_id, MANAGE, lock=True)
     check_if_match(if_match, o.row_version)
-    _require_status(o, ("confirmed",), "put on hold")
+    _require_status(o, ("confirmed", "partially_fulfilled"), "put on hold")
     set_status(session, principal, o, "on_hold", reason=reason)
     return o
 
@@ -375,7 +395,15 @@ def release_order(
     o = get_order(session, principal, order_id, MANAGE, lock=True)
     check_if_match(if_match, o.row_version)
     _require_status(o, ("on_hold",), "released")
-    set_status(session, principal, o, "confirmed", reason="Released from hold")
+    # Go back to the status the order had before the hold (confirmed or partly fulfilled).
+    before = session.scalar(
+        select(OrderStatusChange.old_status)
+        .where(OrderStatusChange.sales_order_id == o.id, OrderStatusChange.new_status == "on_hold")
+        .order_by(OrderStatusChange.changed_at.desc(), OrderStatusChange.id.desc())
+        .limit(1)
+    )
+    restored = before if before in ("confirmed", "partially_fulfilled") else "confirmed"
+    set_status(session, principal, o, restored, reason="Released from hold")
     return o
 
 
@@ -385,6 +413,7 @@ def cancel_order(
     o = get_order(session, principal, order_id, MANAGE, lock=True)
     check_if_match(if_match, o.row_version)
     _require_status(o, CANCELLABLE, "cancelled")
+    _require_no_dispatches(session, o, "cancelled")
     docs.cancel_pending(session, pending_request(session, o), "Order cancelled")
     set_status(session, principal, o, "cancelled", reason=reason)
     return o
@@ -396,6 +425,7 @@ def amend_order(
     o = get_order(session, principal, order_id, AMEND, lock=True)
     check_if_match(if_match, o.row_version)
     _require_status(o, ("confirmed", "on_hold"), "amended")
+    _require_no_dispatches(session, o, "amended")
     set_status(session, principal, o, "draft", reason=f"Amendment: {reason}")
     return o
 

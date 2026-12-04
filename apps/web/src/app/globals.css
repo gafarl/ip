@@ -160,3 +160,21 @@ h2.section { margin: 0 0 12px; font-size: 1.05rem; }
     display: none !important;
   }
 }
+
+/* Public customer pages (delivery confirmation): no app shell, narrow single column. */
+.public-page { min-height: 100vh; display: grid; justify-items: center; align-content: start; padding: 24px 12px; }
+.public-card { width: 100%; max-width: 560px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+.notice-danger { background: var(--error-bg); color: var(--error-text); }
+.choice { display: flex; gap: 8px; align-items: flex-start; font-weight: normal; }
+.choice input { width: auto; margin-top: 3px; }
+fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin: 0; min-width: 0; }
+legend { padding: 0 4px; font-weight: 600; }
+.link-button { background: none; border: 0; padding: 0; color: var(--brand); text-decoration: underline; cursor: pointer; font: inherit; text-align: left; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* ---- command centre ---- */
+.kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin: 0; }
+.kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; min-width: 0; }
+.kpi dt { font-size: 0.85rem; color: var(--muted); }
+.kpi dd { margin: 4px 0; font-size: 1.5rem; font-weight: 700; overflow-wrap: anywhere; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
